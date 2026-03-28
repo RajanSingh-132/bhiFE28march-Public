@@ -50,9 +50,9 @@ function UserBubble({ text }: { text: string }) {
     <div className="flex justify-end">
       <div
         className="max-w-md border px-5 py-3"
-        style={{ background: "var(--bg-2)", borderColor: "var(--bd-1)" }}
+        style={{ background: "#2C3E50", borderColor: "#1E88E5", color: "#ffffff" }}
       >
-        <p className="text-sm leading-relaxed" style={{ color: "var(--tx-2)" }}>
+        <p className="text-sm leading-relaxed">
           {text}
         </p>
       </div>

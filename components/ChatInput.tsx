@@ -46,7 +46,7 @@ function Spinner() {
 
 export default function ChatInput({ sendMessage, isDisabled = false }: Props) {
   const [text,        setText]        = useState("");
-  const [fileName,    setFileName]    = useState("");
+  const [uploadedFiles, setUploadedFiles] = useState<{ name: string; size: number }[]>([]);
   const [isUploading, setIsUploading] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -69,16 +69,21 @@ export default function ChatInput({ sendMessage, isDisabled = false }: Props) {
   };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
 
-    setFileName(file.name);
     setIsUploading(true);
 
     try {
-      const jsonData = await parseFile(file);
-      await uploadJSON({ file_name: file.name, data: jsonData });
-      sendMessage(`File uploaded: ${file.name}`);
+      for (const file of files) {
+        const jsonData = await parseFile(file);
+        await uploadJSON({ file_name: file.name, data: jsonData });
+        
+        // Add to uploaded files list
+        setUploadedFiles(prev => [...prev, { name: file.name, size: file.size }]);
+      }
+      const fileNames = files.map(f => f.name).join(", ");
+      sendMessage(`File${files.length > 1 ? 's' : ''} uploaded: ${fileNames}`);
     } catch (err: any) {
       console.error("[ChatInput] Upload error:", err);
       sendMessage(`Upload failed: ${err?.message ?? "unknown error"}`);
@@ -88,38 +93,56 @@ export default function ChatInput({ sendMessage, isDisabled = false }: Props) {
     }
   };
 
+  const handleRemoveFile = (fileName: string) => {
+    setUploadedFiles(prev => prev.filter(f => f.name !== fileName));
+  };
+
   return (
     <div className="space-y-2">
-      {/* File badge */}
-      {fileName && (
-        <div
-          className="flex items-center gap-2 px-3 py-1.5 border"
-          style={{ background: "var(--bg-3)", borderColor: "var(--bd-1)" }}
-        >
-          <span style={{ color: "var(--tx-3)" }}><AttachIcon /></span>
-          <span
-            className="text-[10px] tracking-[0.12em] truncate"
-            style={{ color: "var(--tx-3)" }}
-          >
-            {fileName}
-          </span>
-          {isUploading && (
-            <span
-              className="text-[10px] tracking-widest uppercase ml-auto"
-              style={{ color: "var(--tx-4)" }}
+      {/* Uploaded Files Stack - near input */}
+      {uploadedFiles.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {uploadedFiles.map((file) => (
+            <div
+              key={file.name}
+              className="flex items-center gap-2 px-2 py-1 border rounded"
+              style={{ 
+                background: "#E3F2FD",
+                borderColor: "#1E88E5"
+              }}
             >
-              Processing...
-            </span>
-          )}
+              <span style={{ color: "#1E88E5" }}><AttachIcon /></span>
+              <span
+                className="text-[10px] truncate"
+                style={{ color: "#1565C0" }}
+              >
+                {file.name}
+              </span>
+              <button
+                onClick={() => handleRemoveFile(file.name)}
+                className="ml-1 font-bold"
+                style={{ 
+                  color: "#D32F2F",
+                  background: "none",
+                  border: "none",
+                  cursor: "pointer",
+                  padding: "0 4px"
+                }}
+              >
+                ✕
+              </button>
+            </div>
+          ))}
         </div>
       )}
 
       <div className="flex items-center gap-2">
-        {/* Hidden file input */}
+        {/* Hidden file input - allow multiple */}
         <input
           ref={fileInputRef}
           type="file"
           accept=".csv,.xlsx,.json"
+          multiple
           className="hidden"
           onChange={handleFileUpload}
           disabled={isBusy}

@@ -62,20 +62,41 @@ function isHtml(s: string): boolean {
 
 // ── Answer extraction ─────────────────────────────────────────────────────────
 function extractAnswerText(raw: ApiResponse["answer"]): string {
+  // If it's already a plain string, return it
   if (typeof raw === "string") {
-    // Backend may double-JSON-encode the response
-    try {
-      const parsed = JSON.parse(raw);
-      const inner = typeof parsed.answer === "string" ? parsed.answer : JSON.stringify(parsed, null, 2);
-      return inner;
-    } catch {
-      return raw;  // already a plain string (possibly HTML)
+    let cleanedRaw = raw.trim();
+    
+    // Strip markdown code block wrapper (```json ... ```)
+    const codeBlockMatch = cleanedRaw.match(/^```(?:json)?\s*\n?([\s\S]*?)\n?```$/);
+    if (codeBlockMatch) {
+      cleanedRaw = codeBlockMatch[1].trim();
     }
+    
+    // Try to parse if it looks like JSON (double-encoded)
+    if (cleanedRaw.startsWith("{") || cleanedRaw.startsWith("[")) {
+      try {
+        const parsed = JSON.parse(cleanedRaw);
+        // If parsed result has an 'answer' field, use that
+        if (parsed.answer && typeof parsed.answer === "string") {
+          return parsed.answer;
+        }
+        // Otherwise return the whole parsed object as is (not stringified)
+        return cleanedRaw;
+      } catch {
+        return cleanedRaw;  // couldn't parse, return as-is
+      }
+    }
+    return cleanedRaw;  // plain string, return as-is
   }
+
+  // If it's an object, try to extract the answer field
   if (raw && typeof raw === "object") {
     const ans = (raw as any).answer;
-    return typeof ans === "string" ? ans : JSON.stringify(raw, null, 2);
+    if (typeof ans === "string") {
+      return ans;  // Return the answer string directly
+    }
   }
+
   return "";
 }
 

@@ -152,7 +152,7 @@ export default function ChatWidget() {
     chats, setChats,
     activeChatId, setActiveChatId,
     sendMessage,
-    kpis, charts, aiInsights,
+    analyses,
     isAnalyzing, history,
   } = useChat();
 
@@ -163,11 +163,6 @@ export default function ChatWidget() {
     setChats(prev => [...prev, { id: newId, name: `Session ${newId}`, messages: [] }]);
     setActiveChatId(newId);
   };
-
-  const dashboardResponse =
-    kpis.length > 0 || charts.length > 0
-      ? { kpis, charts, ai_insights: aiInsights ?? undefined }
-      : null;
 
   return (
     <div
@@ -239,9 +234,8 @@ export default function ChatWidget() {
             </div>
             <div className="flex-1 overflow-y-auto px-5 py-5">
               <Dashboard
-                response={dashboardResponse}
+                analyses={analyses}
                 isAnalyzing={isAnalyzing}
-                history={history}
                 isDark={isDark}
               />
             </div>

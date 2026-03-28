@@ -8,15 +8,11 @@ import type { AIInsights }    from "../components/AIInsightsPanel";
 /**
  * useChat — central state hub for the chat + dashboard.
  *
- * BUGS FIXED:
- *  1. Double-format regression: parsed.answerText is ALREADY HTML from
- *     responseParser (HTML passthrough or plain-text → <p> wrapped).
- *     Calling formatAnswerText() on it again produced <p><p>...</p></p>.
- *     Fix: use parsed.answerText directly as aiMsg.text.
- *
- *  2. Chart replace instead of accumulate: setCharts(parsed.charts)
- *     wiped previous charts on each query.
- *     Fix: append → setCharts(prev => [...prev, ...parsed.charts])
+ * REFACTORED:
+ *  - Analyses now accumulate in an array instead of being replaced
+ *  - Each analysis bundles: query, answer, kpis, charts, ai_insights, health_score
+ *  - Query text is captured from user messages and paired with analysis
+ *  - New analyses append to bottom (scroll position preserved for old content)
  */
 
 interface Message {
@@ -32,16 +28,25 @@ interface Chat {
   messages: Message[];
 }
 
+export interface Analysis {
+  id:           string;           // timestamp-based unique ID
+  query:        string;           // user's query text
+  answer:       string;           // LLM response (HTML)
+  kpis:         any[];            // KPI array
+  charts:       any[];            // chart data
+  ai_insights:  AIInsights | null;
+  health_score: number | null;
+  timestamp:    Date;
+}
+
 export default function useChat() {
   const [chats, setChats] = useState<Chat[]>([
     { id: 1, name: "Session 1", messages: [] },
   ]);
   const [activeChatId, setActiveChatId] = useState<number>(1);
 
-  // Dashboard state
-  const [kpis,        setKpis]        = useState<any[]>([]);
-  const [charts,      setCharts]      = useState<any[]>([]);
-  const [aiInsights,  setAiInsights]  = useState<AIInsights | null>(null);
+  // Analyses accumulate (not replaced)
+  const [analyses, setAnalyses] = useState<Analysis[]>([]);
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
 
   // Per-session score history (resets on page reload)
@@ -83,23 +88,31 @@ export default function useChat() {
           )
         );
 
-        // Update KPIs (latest replaces; they summarise current state)
-        if (parsed.kpis.length > 0)   setKpis(parsed.kpis);
+        // Compute health score from KPIs
+        const healthResult = computeHealthFromKPIs(parsed.kpis);
+        const healthScore = healthResult?.score ?? null;
 
-        // ACCUMULATE charts — new charts append; old ones stay accessible via scroll
-        if (parsed.charts.length > 0) {
-          setCharts((prev) => [...prev, ...parsed.charts]);
-        }
+        // CREATE NEW ANALYSIS (accumulate, don't replace)
+        const newAnalysis: Analysis = {
+          id:           `analysis-${Date.now()}`,
+          query:        text,
+          answer:       parsed.answerText,
+          kpis:         parsed.kpis,
+          charts:       parsed.charts,
+          ai_insights:  parsed.ai_insights,
+          health_score: healthScore,
+          timestamp:    new Date(),
+        };
 
-        if (parsed.ai_insights)       setAiInsights(parsed.ai_insights);
+        // APPEND to analyses array
+        setAnalyses((prev) => [...prev, newAnalysis]);
 
-        // Compute health score and push to history
+        // Update history for metrics
         if (parsed.kpis.length > 0) {
-          const result = computeHealthFromKPIs(parsed.kpis);
-          if (result) {
-            const entry = buildHistoryEntry(result, lastScore);
-            setHistory((prev) => [entry, ...prev].slice(0, 30)); // keep last 30
-            setLastScore(result.score);
+          if (healthResult) {
+            const entry = buildHistoryEntry(healthResult, lastScore);
+            setHistory((prev) => [entry, ...prev].slice(0, 30));
+            setLastScore(healthResult.score);
           }
         }
       } catch (err) {
@@ -129,9 +142,7 @@ export default function useChat() {
     activeChatId,
     setActiveChatId,
     sendMessage,
-    kpis,
-    charts,
-    aiInsights,
+    analyses,
     isAnalyzing,
     history,
   };
