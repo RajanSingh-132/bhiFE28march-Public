@@ -30,20 +30,21 @@ import {
   Tooltip,
   ResponsiveContainer,
   Legend,
+  LabelList,
 } from "recharts";
 
 export interface ChartData {
-  type:          "bar" | "line" | "pie";
-  title:         string;
-  x_axis:        string;
-  y_axis:        string;
+  type: "bar" | "line" | "pie";
+  title: string;
+  x_axis: string;
+  y_axis: string;
   x_axis_label?: string;
   y_axis_label?: string;
-  data:          Array<Record<string, string | number>>;
+  data: Array<Record<string, string | number>>;
 }
 
 interface Props {
-  chart:  ChartData;
+  chart: ChartData;
   isDark?: boolean;
 }
 
@@ -64,15 +65,15 @@ const PALETTE = [
 // We compute from the isDark boolean and map to the same values as globals.css.
 function getTheme(isDark: boolean) {
   return {
-    grid:      isDark ? "#1E3A56" : "#E0E8EE",
-    axis:      isDark ? "#546E7A" : "#7A9BB5",
-    cardBg:    isDark ? "#081421" : "#FFFFFF",
-    cardBd:    isDark ? "#1E3A56" : "#BDCCD3",
+    grid: isDark ? "#1E3A56" : "#E0E8EE",
+    axis: isDark ? "#546E7A" : "#7A9BB5",
+    cardBg: isDark ? "#081421" : "#FFFFFF",
+    cardBd: isDark ? "#1E3A56" : "#BDCCD3",
     tooltipBg: isDark ? "#0D1F2F" : "#FFFFFF",
     tooltipBd: isDark ? "#1E3A56" : "#BDCCD3",
     tooltipTx: isDark ? "#BDCCD3" : "#263238",
-    titleTx:   isDark ? "#546E7A" : "#7A9BB5",
-    cursor:    isDark
+    titleTx: isDark ? "#546E7A" : "#7A9BB5",
+    cursor: isDark
       ? "rgba(137, 190, 246, 0.07)"
       : "rgba(21, 101, 192, 0.05)",
   };
@@ -80,15 +81,21 @@ function getTheme(isDark: boolean) {
 
 // ── Key resolver ──────────────────────────────────────────────────────────────
 function resolveKey(
-  data:   Array<Record<string, string | number>>,
-  hint:   string,
+  data: Array<Record<string, string | number>> = [],
+  hint: string = "",
   prefer: "string" | "number"
 ): string {
-  if (!data.length) return hint;
-  const row = data[0];
+  if (!Array.isArray(data) || data.length === 0) return hint ?? "";
+
+  const row = data[0] ?? {};
+
+  const normalize = (val: any) =>
+    typeof val === "string" ? val.toLowerCase() : "";
+
+  const safeHint = normalize(hint);
 
   const exact = Object.keys(row).find(
-    (k) => k.toLowerCase() === hint.toLowerCase()
+    (k) => normalize(k) === safeHint
   );
   if (exact) return exact;
 
@@ -97,7 +104,8 @@ function resolveKey(
       ? typeof row[k] === "number" || !isNaN(Number(row[k]))
       : typeof row[k] === "string"
   );
-  return fallback ?? hint;
+
+  return fallback ?? hint ?? "";
 }
 
 // ── Custom tooltip ────────────────────────────────────────────────────────────
@@ -112,11 +120,11 @@ function CustomTooltip({
     <div
       style={{
         backgroundColor: theme.tooltipBg,
-        border:          `1px solid ${theme.tooltipBd}`,
-        borderRadius:    "2px",
-        fontSize:        "11px",
-        color:           theme.tooltipTx,
-        padding:         "6px 12px",
+        border: `1px solid ${theme.tooltipBd}`,
+        borderRadius: "2px",
+        fontSize: "11px",
+        color: theme.tooltipTx,
+        padding: "6px 12px",
       }}
     >
       {label !== undefined && (
@@ -157,8 +165,8 @@ export default function ChartRenderer({ chart, isDark = true }: Props) {
     );
   }
 
-  const xKey      = resolveKey(data, x_axis, "string");
-  const yKey      = resolveKey(data, y_axis, "number");
+  const xKey = resolveKey(data, x_axis, "string");
+  const yKey = resolveKey(data, y_axis, "number");
   const tickStyle = { fontSize: 10, fill: theme.axis };
 
   return (
@@ -181,7 +189,7 @@ export default function ChartRenderer({ chart, isDark = true }: Props) {
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
               data={data}
-              margin={{ top: 4, right: 8, left: -16, bottom: 30 }}
+              margin={{ top: 16, right: 32, left: 16, bottom: 30 }}
             >
               <CartesianGrid strokeDasharray="3 3" stroke={theme.grid} vertical={false} />
               <XAxis
@@ -203,7 +211,10 @@ export default function ChartRenderer({ chart, isDark = true }: Props) {
                 fill={PALETTE[0]}
                 radius={[2, 2, 0, 0]}
                 maxBarSize={40}
-              />
+              >
+                {/* Value labels above bars */}
+                <LabelList dataKey={yKey} position="top" style={{ fontSize: 11, fill: theme.axis }} />
+              </Bar>
             </BarChart>
           </ResponsiveContainer>
         )}

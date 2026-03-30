@@ -7,6 +7,7 @@
  */
 
 import jsPDF from "jspdf";
+import html2canvas from "html2canvas";
 import type { Analysis } from "@/hooks/useChat";
 
 const A4_WIDTH = 210;  // mm
@@ -162,14 +163,54 @@ export async function exportAnalysesToPDF(
         }
       }
 
-      // ── Charts Note ─────────────────────────────────────────────────
+      // ── Charts (Captured via html2canvas) ───────────────────────────
       if (analysis.charts && analysis.charts.length > 0) {
-        pdf.setFontSize(8);
-        pdf.setFont("helvetica", "italic");
-        pdf.setTextColor(150, 150, 150);
-        const chartsNote = `[${analysis.charts.length} chart(s) - view in analytics dashboard for visual representation]`;
-        pdf.text(chartsNote, margin + 1, yPosition);
-        yPosition += 5;
+        const chartElement = document.getElementById(`analysis-charts-${analysis.id}`);
+        if (chartElement) {
+          try {
+            // Wait for any animations to settle if needed, but typically they are done by export time
+            const canvas = await html2canvas(chartElement, {
+              scale: 2,
+              useCORS: true,
+              logging: false,
+              backgroundColor: null // transparent
+            });
+            const imgData = canvas.toDataURL("image/png");
+            
+            // Calculate dimensions to fit A4 width
+            const imgProps = pdf.getImageProperties(imgData);
+            const imgContentWidth = contentWidth - 4; // slight padding
+            const imgContentHeight = (imgProps.height * imgContentWidth) / imgProps.width;
+            
+            // If the chart does not fit on the current page, add a new one
+            if (yPosition + imgContentHeight > pageHeight - margin) {
+              // Add a new page only if we don't have enough space.
+              // We'll give it at least 80mm of space, otherwise new page.
+              if (pageHeight - yPosition < 80) {
+                pdf.addPage();
+                yPosition = margin;
+              }
+            }
+
+            // Note: If imgContentHeight is still larger than a full page, jsPDF handles it by overflowing.
+            // But we scale width to fit, so height might push to next page.
+            pdf.addImage(imgData, "PNG", margin + 2, yPosition, imgContentWidth, imgContentHeight);
+            yPosition += imgContentHeight + 5;
+          } catch (e) {
+            console.error("Failed to capture chart image:", e);
+            pdf.setFontSize(8);
+            pdf.setFont("helvetica", "italic");
+            pdf.setTextColor(150, 150, 150);
+            pdf.text("[Failed to render charts in PDF]", margin + 1, yPosition);
+            yPosition += 5;
+          }
+        } else {
+          pdf.setFontSize(8);
+          pdf.setFont("helvetica", "italic");
+          pdf.setTextColor(150, 150, 150);
+          pdf.text(`[${analysis.charts.length} chart(s) - view in analytics dashboard]`, margin + 1, yPosition);
+          yPosition += 5;
+        }
       }
 
       // Add separator

@@ -22,6 +22,8 @@
  */
 
 import type { AIInsights } from "@/components/AIInsightsPanel";
+import { marked } from "marked";
+
 
 // ── Public types ──────────────────────────────────────────────────────────────
 
@@ -61,13 +63,26 @@ function isHtml(s: string): boolean {
 }
 
 // ── Answer extraction ─────────────────────────────────────────────────────────
+function unescapeHtml(text: string): string {
+  if (!text) return "";
+  const map: Record<string, string> = {
+    "&amp;": "&",
+    "&lt;": "<",
+    "&gt;": ">",
+    "&quot;": '"',
+    "&#39;": "'",
+    "&#x2F;": "/"
+  };
+  return text.replace(/&(amp|lt|gt|quot|#39|#x2F);/gi, (m) => map[m.toLowerCase()] || map[m] || m);
+}
+
 function extractAnswerText(raw: ApiResponse["answer"]): string {
   // If it's already a plain string, return it
   if (typeof raw === "string") {
-    let cleanedRaw = raw.trim();
+    let cleanedRaw = unescapeHtml(raw.trim());
     
-    // Strip markdown code block wrapper (```json ... ```)
-    const codeBlockMatch = cleanedRaw.match(/^```(?:json)?\s*\n?([\s\S]*?)\n?```$/);
+    // Strip markdown code block wrapper (```html ... ```, ```json ... ```)
+    const codeBlockMatch = cleanedRaw.match(/^```(?:json|html|md)?\s*\n?([\s\S]*?)\n?```$/i);
     if (codeBlockMatch) {
       cleanedRaw = codeBlockMatch[1].trim();
     }
@@ -93,7 +108,12 @@ function extractAnswerText(raw: ApiResponse["answer"]): string {
   if (raw && typeof raw === "object") {
     const ans = (raw as any).answer;
     if (typeof ans === "string") {
-      return ans;  // Return the answer string directly
+      let cleanedAns = unescapeHtml(ans.trim());
+      const blockMatch = cleanedAns.match(/^```(?:json|html|md)?\s*\n?([\s\S]*?)\n?```$/i);
+      if (blockMatch) {
+        cleanedAns = blockMatch[1].trim();
+      }
+      return cleanedAns;  // Return the decoded answer string directly
     }
   }
 
@@ -161,7 +181,7 @@ export function parseApiResponse(data: ApiResponse): ParsedResponse {
   // 1. Extract raw answer text (may already be HTML)
   const rawAnswer = extractAnswerText(data.answer).trim();
 
-  // 2. If already HTML, use verbatim.  Otherwise wrap plain text.
+  // 2. If already HTML, use verbatim.  Otherwise parse markdown into HTML.
   const answerText = isHtml(rawAnswer)
     ? rawAnswer
     : formatAnswerText(rawAnswer);
@@ -188,13 +208,13 @@ export function parseApiResponse(data: ApiResponse): ParsedResponse {
 }
 
 /**
- * Formats PLAIN TEXT (not HTML) into HTML paragraphs.
+ * Formats PLAIN TEXT (not HTML) into HTML using marked.
  * Called only when the answer is not already HTML.
  */
 export function formatAnswerText(text: string): string {
-  const paras = text
-    .split(/\n\n+/)
-    .map(p => p.replace(/\n/g, " ").trim())
-    .filter(p => p.length > 0);
-  return paras.map(p => `<p>${p}</p>`).join("");
+  if (!text) return "";
+  // Synchronously parse the markdown into HTML string
+  const html = marked.parse(text) as string;
+  // If the parsed HTML is just plain text wrapped in <p>, it will still show nicely
+  return html;
 }

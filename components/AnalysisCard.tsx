@@ -161,31 +161,33 @@ const AnalysisCard = ({ analysis, isDark = true, ref }: AnalysisCardProps) => {
       {/* ── Charts ────────────────────────────────────────────────────────── */}
       {expandedCharts.length > 0 && (
         <Section label={`Charts · ${expandedCharts.length}`}>
-          {/* Non-pie charts (bar, line, etc.) - stacked vertically */}
-          <div className="space-y-3">
-            {expandedCharts
-              .filter((chart) => chart.type !== "pie")
-              .map((chart, idx) => (
-                <div key={`non-pie-${idx}`} style={{ minHeight: "300px" }}>
-                  <ChartRenderer chart={chart} isDark={isDark} />
-                </div>
-              ))}
-          </div>
-
-          {/* Pie charts - stacked horizontally (2 per row) */}
-          {expandedCharts.some((chart) => chart.type === "pie") && (
-            <div className={expandedCharts.filter((c) => c.type !== "pie").length > 0 ? "mt-4" : ""}>
-              <div className="grid grid-cols-2 gap-4">
-                {expandedCharts
-                  .filter((chart) => chart.type === "pie")
-                  .map((chart, idx) => (
-                    <div key={`pie-${idx}`} style={{ minHeight: "300px" }}>
-                      <ChartRenderer chart={chart} isDark={isDark} />
-                    </div>
-                  ))}
-              </div>
+          <div id={`analysis-charts-${analysis.id}`} className="space-y-4">
+            {/* Non-pie charts (bar, line, etc.) - stacked vertically */}
+            <div className="space-y-3">
+              {expandedCharts
+                .filter((chart) => chart.type !== "pie")
+                .map((chart, idx) => (
+                  <div key={`non-pie-${idx}`} style={{ minHeight: "300px" }}>
+                    <ChartRenderer chart={chart} isDark={isDark} />
+                  </div>
+                ))}
             </div>
-          )}
+
+            {/* Pie charts - stacked horizontally (2 per row) */}
+            {expandedCharts.some((chart) => chart.type === "pie") && (
+              <div className={expandedCharts.filter((c) => c.type !== "pie").length > 0 ? "mt-4" : ""}>
+                <div className="grid grid-cols-2 gap-4">
+                  {expandedCharts
+                    .filter((chart) => chart.type === "pie")
+                    .map((chart, idx) => (
+                      <div key={`pie-${idx}`} style={{ minHeight: "300px" }}>
+                        <ChartRenderer chart={chart} isDark={isDark} />
+                      </div>
+                    ))}
+                </div>
+              </div>
+            )}
+          </div>
         </Section>
       )}
 
